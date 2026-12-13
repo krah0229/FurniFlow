@@ -1,13 +1,33 @@
-"""FurniFlow pipeline: runs the agents in order.
+"""FurniFlow pipeline: the stages wired together.
 
-ingestion -> extraction -> review -> posting
+chat export -> prepare_review (ingestion + extraction) -> human review -> export_ready (posting)
+Review is deliberately manual: a person approves every listing before anything is exported.
 """
 from __future__ import annotations
 
+from pathlib import Path
 
-def run_pipeline(chat_export_path: str) -> None:
-    """Run the full FurniFlow pipeline on a WhatsApp chat export.
+from .agents.extraction_agent import ListingExtractor, run_extraction
+from .agents.posting_agent import ExportReport, export_approved
+from .agents.review_agent import ReviewStore
 
-    Stub: each stage is added as its agent is built.
+
+def prepare_review(chat_path: str, media_dir: str, data_dir: str = "data",
+                   extractor: ListingExtractor | None = None, dayfirst: bool = True) -> tuple[int, int]:
+    """Parse the chat, extract drafts and queue them for review.
+
+    Returns (listings extracted, listings newly added to the review queue).
     """
-    raise NotImplementedError("Pipeline stages are not wired up yet.")
+    data = Path(data_dir)
+    listings_path = data / "listings.json"
+    listings = run_extraction(chat_path, media_dir, str(listings_path), extractor, dayfirst)
+    added = ReviewStore(data / "review.json").import_listings(listings_path)
+    return len(listings), added
+
+
+def export_ready(data_dir: str = "data", media_dir: str | None = None, out_dir: str | None = None,
+                 price: float | None = None, force: bool = False) -> ExportReport:
+    """Export approved listings as upload-ready folders."""
+    data = Path(data_dir)
+    return export_approved(ReviewStore(data / "review.json"), media_dir or data / "media",
+                           out_dir or data / "export", price=price, force=force)
