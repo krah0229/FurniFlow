@@ -34,7 +34,7 @@ data/                    gitignored: real exports and photos
 
 ## Status
 
-- [ ] Ingestion agent (Android and iOS export formats)
+- [x] Ingestion agent (Android and iOS export formats)
 - [ ] Extraction agent
 - [ ] Review agent
 - [ ] Posting agent
