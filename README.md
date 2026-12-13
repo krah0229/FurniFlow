@@ -36,7 +36,7 @@ data/                    gitignored: real exports and photos
 
 - [x] Ingestion agent (Android and iOS export formats)
 - [x] Extraction agent (Claude tool use, PII redaction; tested with a mocked client)
-- [ ] Review agent
+- [x] Review agent (local web page: edit, approve, reject)
 - [ ] Posting agent
 
 ## Setup
@@ -54,6 +54,13 @@ pytest
 python -m furniflow.agents.extraction_agent data/chat.txt --media-dir data/media --out data/listings.json
 ```
 Needs `ANTHROPIC_API_KEY` in `.env`. Phone numbers, emails, links and sender names are removed before anything is sent to the model.
+
+## Review the drafts
+
+```bash
+python -m furniflow.agents.review_agent --listings data/listings.json --media-dir data/media
+```
+Opens a page at http://127.0.0.1:8000 (your computer only) where you edit each draft, then approve or reject it. Approved listings are available at `/api/approved` for the posting agent. Progress is saved in `data/review.json`.
 
 ## Data and privacy
 
