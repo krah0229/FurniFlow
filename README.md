@@ -35,7 +35,7 @@ data/                    gitignored: real exports and photos
 ## Status
 
 - [x] Ingestion agent (Android and iOS export formats)
-- [ ] Extraction agent
+- [x] Extraction agent (Claude tool use, PII redaction; tested with a mocked client)
 - [ ] Review agent
 - [ ] Posting agent
 
@@ -47,6 +47,13 @@ pip install -r requirements.txt
 cp .env.example .env   # add your API key
 pytest
 ```
+
+## Try the extraction agent
+
+```bash
+python -m furniflow.agents.extraction_agent data/chat.txt --media-dir data/media --out data/listings.json
+```
+Needs `ANTHROPIC_API_KEY` in `.env`. Phone numbers, emails, links and sender names are removed before anything is sent to the model.
 
 ## Data and privacy
 

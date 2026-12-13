@@ -19,3 +19,4 @@ Beta prototype. Export-based WhatsApp ingestion and human-reviewed posting. Not 
 - Every feature gets a test in `tests/`. Run `pytest` before committing.
 - Small commits, one branch per feature.
 - No live WhatsApp linking or auto-posting until explicitly decided (ToS / ban risk).
+- Commits are authored only by krah0229 (GitHub no-reply email). No co-author trailers or other names.
