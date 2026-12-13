@@ -1,4 +1,4 @@
-"""Group consecutive messages from one sender into furniture posts."""
+"""Group chat messages into posts (one post is usually one item)."""
 from __future__ import annotations
 
 from datetime import timedelta
@@ -7,11 +7,11 @@ from .models import Message, Post
 
 
 def group_posts(messages: list[Message], max_gap_minutes: int = 10) -> list[Post]:
-    """Group messages into Posts.
+    """Group messages into posts.
 
-    A new post starts when the sender changes or more than max_gap_minutes
-    pass since the sender's previous message. Posts with no photos and no
-    text are dropped.
+    A new post starts when the sender changes, or when the same sender waits
+    more than max_gap_minutes before their next message. Posts with no text
+    and no photos are dropped.
     """
     gap = timedelta(minutes=max_gap_minutes)
     posts: list[Post] = []

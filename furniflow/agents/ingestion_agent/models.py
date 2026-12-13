@@ -1,4 +1,4 @@
-"""Data models produced by the ingestion agent."""
+"""Small data classes used by the ingestion agent."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -7,7 +7,7 @@ from datetime import datetime
 
 @dataclass(frozen=True)
 class Message:
-    """One chat message with any attached photo filenames."""
+    """One chat message. attachments holds the photo file names."""
 
     timestamp: datetime
     sender: str
@@ -17,7 +17,7 @@ class Message:
 
 @dataclass
 class Post:
-    """A burst of messages from one sender, treated as one furniture post."""
+    """Messages from one person sent close together. We treat them as one furniture post."""
 
     sender: str
     start: datetime

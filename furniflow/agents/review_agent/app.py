@@ -1,4 +1,4 @@
-"""FastAPI app for the review agent: edit and approve/reject draft listings."""
+"""The review web app (FastAPI): list the drafts, edit them, approve or reject them."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -10,11 +10,12 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from .html import render_index, render_item
 from .store import EDITABLE, STATUSES, ReviewStore
 
+# which button was pressed -> the status it sets
 ACTION_STATUS = {"approve": "approved", "reject": "rejected", "reset": "pending"}
 
 
 def create_app(store: ReviewStore, media_dir: str | Path | None = None) -> FastAPI:
-    """Build the review app around a store and the folder holding the photos."""
+    """Build the web app. It needs the store (for the listings) and the folder with the photos."""
     app = FastAPI(title="FurniFlow review")
     media = Path(media_dir).resolve() if media_dir else None
 
@@ -36,6 +37,7 @@ def create_app(store: ReviewStore, media_dir: str | Path | None = None) -> FastA
         item = store.get(post_id)
         if item is None:
             raise HTTPException(404, "Listing not found")
+        # Read the form by hand with parse_qs. That way we don't need the python-multipart package.
         form = {k: v[-1] for k, v in parse_qs((await request.body()).decode("utf-8"),
                                               keep_blank_values=True).items()}
         action = form.get("action", "save")
@@ -45,12 +47,14 @@ def create_app(store: ReviewStore, media_dir: str | Path | None = None) -> FastA
             if action in ACTION_STATUS:
                 store.set_status(post_id, ACTION_STATUS[action])
         except ValueError as exc:
+            # show the form again with what the user typed and the error message
             return HTMLResponse(render_item(store.get(post_id), str(exc), values=form), status_code=400)
         target = f"/item/{quote(post_id)}" if action == "save" else "/"
         return RedirectResponse(target, status_code=303)
 
     @app.get("/media/{name}")
     def media_file(name: str):
+        # Only serve files that sit directly inside the photo folder (blocks ../ tricks).
         if media is None or Path(name).name != name:
             raise HTTPException(404)
         path = (media / name).resolve()
@@ -60,7 +64,7 @@ def create_app(store: ReviewStore, media_dir: str | Path | None = None) -> FastA
 
     @app.get("/api/approved")
     def approved():
-        """Approved listings as JSON, for the posting agent."""
+        """All approved listings as JSON."""
         return JSONResponse([i.listing.model_dump() for i in store.all("approved")])
 
     return app

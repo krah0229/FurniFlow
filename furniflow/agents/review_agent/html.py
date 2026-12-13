@@ -1,4 +1,4 @@
-"""HTML rendering for the review pages. Everything user-controlled goes through html.escape."""
+"""Builds the HTML for the review pages. Anything that came from the chat goes through html.escape."""
 from __future__ import annotations
 
 from html import escape
@@ -25,7 +25,7 @@ button{padding:9px 16px;border:0;border-radius:8px;font:inherit;cursor:pointer;m
 
 
 def page(title: str, body: str, active: str = "") -> str:
-    """Wrap body HTML in the shared layout."""
+    """Put the body inside the shared page layout (a header with the status tabs)."""
     tabs = "".join(
         f'<a class="{"on" if s == active else ""}" href="/?status={s}">{s.capitalize()}</a>' for s in STATUSES
     )
@@ -39,19 +39,24 @@ def _photo_url(name: str) -> str:
 
 
 def render_index(items: list[ReviewItem], counts: dict[str, int], status: str, error: str = "") -> str:
-    """List page: one card per listing for the chosen status."""
+    """The list page: one card for each listing with the chosen status."""
     cards = []
     for item in items:
-        l = item.listing
-        thumb = (f'<img class="thumb" src="{_photo_url(l.photos[0])}" alt="">' if l.photos
-                 else '<div class="thumb"></div>')
-        reasons = "".join(f'<span class="badge warn">{escape(r)}</span>' for r in l.needs_review_reasons)
+        listing = item.listing
+        if listing.photos:
+            thumb = f'<img class="thumb" src="{_photo_url(listing.photos[0])}" alt="">'
+        else:
+            thumb = '<div class="thumb"></div>'
+        reasons = "".join(f'<span class="badge warn">{escape(r)}</span>' for r in listing.needs_review_reasons)
+        edited = '<span class="badge">edited</span>' if item.edited else ""
+        badges = (f'<span class="badge {escape(item.status)}">{escape(item.status)}</span>'
+                  f'<span class="badge">{escape(listing.category)}</span>'
+                  f'<span class="badge">{escape(listing.condition)}</span>'
+                  f'<span class="badge">confidence {listing.confidence:.0%}</span>{edited}')
         cards.append(
-            f'<div class="card">{thumb}<div><h3 style="margin:0 0 6px"><a href="/item/{quote(l.post_id)}">'
-            f'{escape(l.title)}</a></h3><span class="badge {escape(item.status)}">{escape(item.status)}</span>'
-            f'<span class="badge">{escape(l.category)}</span><span class="badge">{escape(l.condition)}</span>'
-            f'<span class="badge">confidence {l.confidence:.0%}</span>{"<span class=badge>edited</span>" if item.edited else ""}'
-            f'<div style="margin-top:8px">{reasons}</div></div></div>')
+            f'<div class="card">{thumb}<div>'
+            f'<h3 style="margin:0 0 6px"><a href="/item/{quote(listing.post_id)}">{escape(listing.title)}</a></h3>'
+            f'{badges}<div style="margin-top:8px">{reasons}</div></div></div>')
     summary = " · ".join(f"{counts.get(s, 0)} {s}" for s in STATUSES)
     err = f'<div class="error">{escape(error)}</div>' if error else ""
     empty = "" if cards else f"<p>No {escape(status)} listings.</p>"
@@ -59,23 +64,28 @@ def render_index(items: list[ReviewItem], counts: dict[str, int], status: str, e
 
 
 def _options(values: list[str], current: str) -> str:
+    """The <option> tags for a dropdown, with the current value selected."""
     return "".join(f'<option value="{escape(v)}"{" selected" if v == current else ""}>{escape(v)}</option>'
                    for v in values)
 
 
 def render_item(item: ReviewItem, error: str = "", values: dict[str, str] | None = None) -> str:
-    """Edit page for one listing. values overrides the stored fields (used after a failed save)."""
-    l = item.listing
-    v = {"title": l.title, "category": l.category, "condition": l.condition, "description": l.description,
-         "pickup_area": l.pickup_area or "", "dimensions": l.dimensions or ""}
+    """The edit page for one listing.
+
+    values replaces the saved fields. It is used to show what the user typed after a failed save.
+    """
+    listing = item.listing
+    v = {"title": listing.title, "category": listing.category, "condition": listing.condition,
+         "description": listing.description, "pickup_area": listing.pickup_area or "",
+         "dimensions": listing.dimensions or ""}
     v.update(values or {})
-    photos = "".join(f'<img src="{_photo_url(p)}" alt="">' for p in l.photos) or "<p>No photos.</p>"
-    reasons = "".join(f'<span class="badge warn">{escape(r)}</span>' for r in l.needs_review_reasons)
+    photos = "".join(f'<img src="{_photo_url(p)}" alt="">' for p in listing.photos) or "<p>No photos.</p>"
+    reasons = "".join(f'<span class="badge warn">{escape(r)}</span>' for r in listing.needs_review_reasons)
     err = f'<div class="error">{escape(error)}</div>' if error else ""
     body = f"""{err}<p><a href="/?status={escape(item.status)}">&larr; Back</a>
-<span class="badge {escape(item.status)}">{escape(item.status)}</span> confidence {l.confidence:.0%}</p>
+<span class="badge {escape(item.status)}">{escape(item.status)}</span> confidence {listing.confidence:.0%}</p>
 <div class="photos">{photos}</div><div>{reasons}</div>
-<form method="post" action="/item/{quote(l.post_id)}">
+<form method="post" action="/item/{quote(listing.post_id)}">
 <label>Title <input name="title" maxlength="200" value="{escape(v['title'])}"></label>
 <label>Category <select name="category">{_options(CATEGORIES, v['category'])}</select></label>
 <label>Condition <select name="condition">{_options(CONDITIONS, v['condition'])}</select></label>
@@ -87,4 +97,4 @@ def render_item(item: ReviewItem, error: str = "", values: dict[str, str] | None
 <button class="no" name="action" value="reject">Reject</button>
 <button class="plain" name="action" value="reset">Back to pending</button>
 </form>"""
-    return page(l.title, body)
+    return page(listing.title, body)

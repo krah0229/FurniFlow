@@ -1,4 +1,4 @@
-"""Tests for the review agent: store rules, safe HTML, and routes."""
+"""Tests for the review agent: the store rules, safe HTML and the web routes."""
 import json
 
 import pytest

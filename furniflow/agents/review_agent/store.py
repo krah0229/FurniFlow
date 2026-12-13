@@ -1,4 +1,4 @@
-"""JSON-file store for draft listings and their review status."""
+"""Saves the draft listings and their review status in one JSON file."""
 from __future__ import annotations
 
 import json
@@ -12,12 +12,12 @@ from ..extraction_agent.schema import CATEGORIES, CONDITIONS, Listing
 
 STATUSES = ("pending", "approved", "rejected")
 EDITABLE = ("title", "category", "condition", "description", "pickup_area", "dimensions")
-OPTIONAL = ("pickup_area", "dimensions")
+OPTIONAL = ("pickup_area", "dimensions")  # these two can be left blank
 MAX_TITLE = 70
 
 
 class ReviewItem(BaseModel):
-    """A listing plus where it stands in review."""
+    """A listing plus where it is in the review (pending, approved or rejected)."""
 
     listing: Listing
     status: str = "pending"
@@ -25,7 +25,7 @@ class ReviewItem(BaseModel):
 
 
 class ReviewStore:
-    """Reads and writes review items in one JSON file (small scale, single user)."""
+    """Reads and writes the review items in one JSON file. Fine for one person and a small number of items."""
 
     def __init__(self, path: str | Path):
         self.path = Path(path)
@@ -36,6 +36,7 @@ class ReviewStore:
         return [ReviewItem.model_validate(d) for d in json.loads(self.path.read_text(encoding="utf-8"))]
 
     def _write(self, items: list[ReviewItem]) -> None:
+        # Write to a temp file first and then swap it in, so a crash can't leave a half-written file.
         self.path.parent.mkdir(parents=True, exist_ok=True)
         fd, tmp = tempfile.mkstemp(dir=self.path.parent, suffix=".tmp")
         with os.fdopen(fd, "w", encoding="utf-8") as f:
@@ -43,7 +44,10 @@ class ReviewStore:
         os.replace(tmp, self.path)
 
     def import_listings(self, listings_path: str | Path) -> int:
-        """Add listings from the extraction agent's JSON. Existing ids (and their edits) are kept."""
+        """Add listings from the extraction agent's JSON file. Returns how many were new.
+
+        Ids that are already in the store are skipped, so your edits and approvals are kept.
+        """
         items = self._read()
         known = {i.listing.post_id for i in items}
         new = [ReviewItem(listing=Listing.model_validate(d))
@@ -53,13 +57,16 @@ class ReviewStore:
         return len(new)
 
     def all(self, status: str | None = None) -> list[ReviewItem]:
+        """Every item, or only the ones with the given status."""
         items = self._read()
         return [i for i in items if status is None or i.status == status]
 
     def get(self, post_id: str) -> ReviewItem | None:
+        """The item with this id, or None."""
         return next((i for i in self._read() if i.listing.post_id == post_id), None)
 
     def counts(self) -> dict[str, int]:
+        """How many items there are in each status."""
         items = self._read()
         return {s: sum(i.status == s for i in items) for s in STATUSES}
 
@@ -73,7 +80,7 @@ class ReviewStore:
         raise KeyError(item.listing.post_id)
 
     def update(self, post_id: str, fields: dict[str, str]) -> ReviewItem:
-        """Apply edits from the review form. Raises ValueError with a readable message if invalid."""
+        """Apply edits from the review form. Raises ValueError with a readable message if something is wrong."""
         item = self.get(post_id)
         if item is None:
             raise KeyError(post_id)
@@ -101,7 +108,7 @@ class ReviewStore:
         return item
 
     def set_status(self, post_id: str, status: str) -> ReviewItem:
-        """Move an item between pending, approved and rejected. Approval needs at least one photo."""
+        """Move an item to pending, approved or rejected. A listing needs at least one photo to be approved."""
         if status not in STATUSES:
             raise ValueError(f"Unknown status: {status}")
         item = self.get(post_id)
