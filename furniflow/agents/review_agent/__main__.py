@@ -1,5 +1,6 @@
 """CLI: python -m furniflow.agents.review_agent --listings data/listings.json --media-dir data/media"""
 import argparse
+from pathlib import Path
 
 import uvicorn
 
@@ -16,6 +17,9 @@ def main() -> None:
     args = parser.parse_args()
     store = ReviewStore(args.store)
     if args.listings:
+        if not Path(args.listings).is_file():
+            raise SystemExit(f"No listings file at {args.listings}. Create it first with: "
+                             "python -m furniflow prepare data/chat.txt")
         print(f"Imported {store.import_listings(args.listings)} new listing(s)")
     print(f"Open http://127.0.0.1:{args.port}")
     uvicorn.run(create_app(store, args.media_dir), host="127.0.0.1", port=args.port)  # local only

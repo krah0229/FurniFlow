@@ -37,7 +37,7 @@ data/                    gitignored: real exports and photos
 - [x] Ingestion agent (Android and iOS export formats)
 - [x] Extraction agent (Claude tool use, PII redaction; tested with a mocked client)
 - [x] Review agent (local web page: edit, approve, reject)
-- [ ] Posting agent
+- [x] Posting agent (upload-ready folders: numbered photos + paste-ready text)
 
 ## Setup
 
@@ -48,19 +48,24 @@ cp .env.example .env   # add your API key
 pytest
 ```
 
-## Try the extraction agent
+## Workflow
 
 ```bash
-python -m furniflow.agents.extraction_agent data/chat.txt --media-dir data/media --out data/listings.json
+python -m furniflow prepare data/chat.txt     # 1. extract drafts (needs ANTHROPIC_API_KEY in .env)
+python -m furniflow review                    # 2. edit and approve in your browser
+python -m furniflow export                    # 3. write upload-ready folders
 ```
-Needs `ANTHROPIC_API_KEY` in `.env`. Phone numbers, emails, links and sender names are removed before anything is sent to the model.
 
-## Review the drafts
+Photos go in `data/media/`. Step 3 creates `data/export/<item>/` with numbered photos, `carousell.txt`,
+`facebook.txt` and a checklist in `data/export/INDEX.md`. Items already exported are skipped on later
+runs (`--force` to redo, `--price 40` to set a price instead of free).
 
-```bash
-python -m furniflow.agents.review_agent --listings data/listings.json --media-dir data/media
-```
-Opens a page at http://127.0.0.1:8000 (your computer only) where you edit each draft, then approve or reject it. Approved listings are available at `/api/approved` for the posting agent. Progress is saved in `data/review.json`.
+Marketplaces don't allow automated posting, so a person does the final upload. Each listing is
+reviewed by a human first, and takes about a minute to post from its folder.
+
+Each agent can also be run on its own, for example
+`python -m furniflow.agents.extraction_agent` or `python -m furniflow.agents.review_agent`.
+Phone numbers, emails, links and sender names are removed before anything is sent to the model.
 
 ## Data and privacy
 

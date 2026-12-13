@@ -16,7 +16,8 @@ async def _call(app, method, path, body, headers):
         if not sent:
             sent = True
             return {"type": "http.request", "body": body, "more_body": False}
-        return {"type": "http.disconnect"}
+        # Like a real client, stay connected until the response is finished (the app cancels this wait).
+        await asyncio.Event().wait()
 
     out = {"status": None, "headers": {}, "body": b""}
 
