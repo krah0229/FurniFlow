@@ -1,0 +1,53 @@
+# FurniFlow
+
+LLM + vision pipeline that turns WhatsApp free/second-hand furniture chats into structured, marketplace-ready listings (Carousell / Facebook Marketplace).
+
+> **Status: beta prototype.** WhatsApp ingestion is export-based and posting is semi-manual with a human review step. Not a finished product.
+
+## Architecture
+
+```
+WhatsApp export (.txt + photos)
+        |
+  ingestion_agent   groups messages + photos into one post per item
+        |
+  extraction_agent  Claude (vision + text) -> structured listing JSON
+        |
+  review_agent      web page to edit / approve drafts
+        |
+  posting_agent     ready-to-post package (later: Playwright pre-fill)
+```
+
+## Layout
+
+```
+furniflow/
+  pipeline.py            orchestrates the agents
+  agents/
+    ingestion_agent/
+    extraction_agent/
+    review_agent/
+    posting_agent/
+tests/
+data/                    gitignored: real exports and photos
+```
+
+## Status
+
+- [ ] Ingestion agent (Android and iOS export formats)
+- [ ] Extraction agent
+- [ ] Review agent
+- [ ] Posting agent
+
+## Setup
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env   # add your API key
+pytest
+```
+
+## Data and privacy
+
+Real chat exports go in `data/` (gitignored). Test fixtures contain invented people only.

@@ -1,0 +1,24 @@
+# Secrets
+.env
+*.pem
+
+# Real chat data, photos and sessions: never commit
+data/*
+!data/.gitkeep
+auth/
+*.session
+baileys_auth*/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Node (if Baileys is added later)
+node_modules/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
