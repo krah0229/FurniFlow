@@ -1,7 +1,7 @@
-"""Posting agent: turn approved listings into ready-to-upload folders.
+"""Posting agent: turns approved listings into folders that are ready to upload from.
 
-Marketplaces don't allow automated posting, so this prepares everything a human needs:
-numbered photos plus paste-ready text for each platform, so an upload takes about a minute.
+FurniFlow doesn't post anything itself. For each listing it makes a folder with numbered
+photos and the text to paste for each marketplace, so a person can upload it in about a minute.
 """
 from __future__ import annotations
 
@@ -16,12 +16,13 @@ from ..extraction_agent.schema import Listing
 from ..review_agent.store import ReviewStore
 
 PLATFORMS = ("carousell", "facebook")
-EXPORTED_FILE = ".exported.json"
+EXPORTED_FILE = ".exported.json"  # remembers which listings were already exported
 
-# Suggested form values. Check them against the form when you upload.
+# Suggested values for the marketplace condition field. These are my best guesses,
+# so check them against the real upload form.
 _FACEBOOK_CONDITION = {"new": "New", "like_new": "Used - Like New", "good": "Used - Good",
                        "fair": "Used - Fair", "worn": "Used - Fair", "unknown": "Used - Good"}
-_CAROUSELL_CONDITION = {"new": "New"}
+_CAROUSELL_CONDITION = {"new": "New"}  # anything else is shown as "Used"
 
 
 @dataclass
@@ -36,24 +37,25 @@ class ExportedListing:
 
 @dataclass
 class ExportReport:
-    """Summary of one export run."""
+    """A summary of one export run."""
 
     exported: list[ExportedListing] = field(default_factory=list)
     skipped_already_exported: int = 0
 
     @property
     def problems(self) -> list[str]:
+        """Every problem from this run, each starting with the listing's id."""
         return [f"{e.post_id}: {p}" for e in self.exported for p in e.problems]
 
 
 def slugify(text: str, max_len: int = 40) -> str:
-    """Lowercase, hyphenated, filesystem-safe version of a title."""
+    """Make a title safe to use as a folder name: lowercase, with hyphens instead of spaces and symbols."""
     slug = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:max_len].strip("-")
     return slug or "item"
 
 
 def folder_name(listing: Listing) -> str:
-    """Readable and unique: title slug plus the time part of the post id."""
+    """The title slug plus the date and time from the post id, so two folders never clash."""
     return f"{slugify(listing.title)}_{listing.post_id.removeprefix('post-')}"
 
 
@@ -62,6 +64,7 @@ def _price_text(price: float | None) -> str:
 
 
 def _body(listing: Listing, price: float | None) -> str:
+    """The description, plus size, pickup area and "free" lines underneath it."""
     extras = []
     if listing.dimensions:
         extras.append(f"Size: {listing.dimensions}")
@@ -70,12 +73,12 @@ def _body(listing: Listing, price: float | None) -> str:
                       else f"Pick-up: {listing.pickup_area}.")
     if not price:
         extras.append("Free to a good home. Collection only.")
-    description = redact_pii(listing.description).strip()
+    description = redact_pii(listing.description).strip()  # hide phone numbers again, just in case
     return description + ("\n\n" + "\n".join(extras) if extras else "")
 
 
 def listing_text(listing: Listing, platform: str, price: float | None = None) -> str:
-    """Paste-ready text for one platform, in the order the upload form asks for it."""
+    """The text to paste for one marketplace, with the fields in the same order as its upload form."""
     if platform not in PLATFORMS:
         raise ValueError(f"Unknown platform: {platform}")
     if platform == "facebook":
@@ -95,11 +98,11 @@ def listing_text(listing: Listing, platform: str, price: float | None = None) ->
 
 
 def export_listing(listing: Listing, media_dir: Path, out_dir: Path, price: float | None = None) -> ExportedListing:
-    """Write one listing's folder: numbered photos, one text file per platform, listing.json."""
+    """Write one listing's folder: numbered photos, a text file for each marketplace and listing.json."""
     folder = out_dir / folder_name(listing)
     photos_dir = folder / "photos"
     if folder.exists():
-        shutil.rmtree(folder)
+        shutil.rmtree(folder)  # start fresh so old photos don't get mixed in
     photos_dir.mkdir(parents=True)
     result = ExportedListing(listing.post_id, folder, 0)
     for number, name in enumerate(listing.photos, start=1):
@@ -116,7 +119,7 @@ def export_listing(listing: Listing, media_dir: Path, out_dir: Path, price: floa
 
 
 def _write_index(out_dir: Path, items: list[tuple[Listing, ExportedListing]], append: bool) -> None:
-    """Write INDEX.md. New runs append, so boxes you've already ticked are kept."""
+    """Write INDEX.md, the checklist. On normal runs new items are added at the end so the boxes you ticked stay ticked."""
     index = out_dir / "INDEX.md"
     if not items and index.exists():
         return
@@ -136,11 +139,11 @@ def _write_index(out_dir: Path, items: list[tuple[Listing, ExportedListing]], ap
 
 def export_approved(store: ReviewStore, media_dir: str | Path, out_dir: str | Path,
                     price: float | None = None, force: bool = False) -> ExportReport:
-    """Export every approved listing that hasn't been exported yet (or all, with force=True)."""
+    """Export every approved listing that hasn't been exported yet. With force=True, export all of them again."""
     media_dir, out_dir = Path(media_dir), Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     done_path = out_dir / EXPORTED_FILE
-    done = set(json.loads(done_path.read_text())) if done_path.is_file() and not force else set()
+    done = set(json.loads(done_path.read_text(encoding="utf-8"))) if done_path.is_file() and not force else set()
     report = ExportReport()
     for item in store.all("approved"):
         if item.listing.post_id in done:

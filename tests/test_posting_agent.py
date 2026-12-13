@@ -1,4 +1,4 @@
-"""Tests for the posting agent (export to upload-ready folders)."""
+"""Tests for the posting agent (making the upload-ready folders)."""
 import json
 
 import pytest

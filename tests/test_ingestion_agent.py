@@ -1,4 +1,4 @@
-"""Tests for the ingestion agent (parser + grouping)."""
+"""Tests for the ingestion agent (reading the chat file and grouping it into posts)."""
 from datetime import datetime
 from pathlib import Path
 
@@ -47,13 +47,19 @@ def test_two_digit_year_and_pm():
     assert parse_chat_text(raw)[0].timestamp == datetime(2026, 2, 1, 23, 5)
 
 
+def test_narrow_no_break_space_before_pm():
+    # newer Android exports put U+202F between the time and "pm"
+    raw = "1/2/26, 11:05\u202fPM - Sam: hello"
+    assert parse_chat_text(raw)[0].timestamp == datetime(2026, 2, 1, 23, 5)
+
+
 def test_grouping_by_sender_and_gap():
     posts = load_posts(str(FIXTURES / "android_chat.txt"))
     desk, reply, sofa, taken = posts[0], posts[1], posts[2], posts[-1]
     assert desk.sender == "Mei Lin" and len(desk.photos) == 2 and len(desk.messages) == 3
     assert reply.sender == "Jordan Tan"
     assert sofa.sender == "Priya N" and len(sofa.photos) == 1
-    assert taken.text == "Desk taken, thanks all!"  # >10 min later, new post
+    assert taken.text == "Desk taken, thanks all!"  # more than 10 minutes later, so a new post
 
 
 def test_grouping_gap_is_configurable():

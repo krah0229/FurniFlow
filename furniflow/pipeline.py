@@ -1,7 +1,7 @@
-"""FurniFlow pipeline: the stages wired together.
+"""The pipeline: the agents joined together in order.
 
-chat export -> prepare_review (ingestion + extraction) -> human review -> export_ready (posting)
-Review is deliberately manual: a person approves every listing before anything is exported.
+chat export -> prepare_review (ingestion + extraction) -> you review -> export_ready (posting)
+The review step is manual on purpose. A person approves every listing before anything is exported.
 """
 from __future__ import annotations
 
@@ -14,9 +14,9 @@ from .agents.review_agent import ReviewStore
 
 def prepare_review(chat_path: str, media_dir: str, data_dir: str = "data",
                    extractor: ListingExtractor | None = None, dayfirst: bool = True) -> tuple[int, int]:
-    """Parse the chat, extract drafts and queue them for review.
+    """Read the chat, make draft listings and add them to the review queue.
 
-    Returns (listings extracted, listings newly added to the review queue).
+    Returns (listings found, listings that were new in the queue).
     """
     data = Path(data_dir)
     listings_path = data / "listings.json"
@@ -27,7 +27,7 @@ def prepare_review(chat_path: str, media_dir: str, data_dir: str = "data",
 
 def export_ready(data_dir: str = "data", media_dir: str | None = None, out_dir: str | None = None,
                  price: float | None = None, force: bool = False) -> ExportReport:
-    """Export approved listings as upload-ready folders."""
+    """Make upload-ready folders for the approved listings."""
     data = Path(data_dir)
     return export_approved(ReviewStore(data / "review.json"), media_dir or data / "media",
                            out_dir or data / "export", price=price, force=force)

@@ -1,4 +1,4 @@
-"""End-to-end test of the pipeline stages with a fake Claude client."""
+"""Runs the whole pipeline from a chat file to an export folder, using a fake Claude client."""
 import json
 from pathlib import Path
 

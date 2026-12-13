@@ -1,4 +1,4 @@
-"""Tests for the extraction agent. A fake client stands in for the Claude API."""
+"""Tests for the extraction agent. A fake client stands in for the Claude API, so no key is needed."""
 import json
 from datetime import datetime
 from pathlib import Path
@@ -6,15 +6,16 @@ from types import SimpleNamespace
 
 import pytest
 
-from furniflow.agents.extraction_agent import ExtractionError, ListingExtractor, redact_pii, run_extraction
-from furniflow.agents.ingestion_agent import Post
+from furniflow.agents.extraction_agent import (Extraction, ExtractionError, Listing, ListingExtractor,
+                                               flag_taken, redact_pii, run_extraction)
+from furniflow.agents.ingestion_agent import Post, load_posts
 
 FIXTURES = Path(__file__).parent / "fixtures"
 PNG = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489")
 
 
 class FakeClient:
-    """Mimics client.messages.create and records what was sent."""
+    """Pretends to be the Claude client. It always answers with tool_input and remembers what it was sent."""
 
     def __init__(self, tool_input):
         self.tool_input = tool_input
@@ -27,14 +28,34 @@ class FakeClient:
         return SimpleNamespace(content=[block])
 
 
+class SequenceClient(FakeClient):
+    """Like FakeClient, but gives a different answer on each call (one per post)."""
+
+    def __init__(self, answers):
+        super().__init__(None)
+        self.answers = list(answers)
+
+    def create(self, **kwargs):
+        self.tool_input = self.answers.pop(0)
+        return super().create(**kwargs)
+
+
 OFFER = {"post_type": "offer", "title": "Wooden study desk 120cm", "category": "desk", "condition": "good",
          "description": "Solid wood desk with a small scratch on top.", "pickup_area": "Tampines",
          "dimensions": "120cm wide", "confidence": 0.9}
 
 
-def make_post(text="Free desk, call +65 5555 0101", photos=("a.jpg",), sender="Mei Lin"):
-    t = datetime(2026, 12, 12, 9, 15)
+def make_post(text="Free desk, call +65 5555 0101", photos=("a.jpg",), sender="Mei Lin", hour=9):
+    t = datetime(2026, 12, 12, hour, 15)
     return Post(sender, t, t, text, list(photos), [])
+
+
+def make_extraction(post_type, post_id, title="Desk"):
+    """An Extraction for the flag_taken tests. Only offers get a listing."""
+    listing = None
+    if post_type == "offer":
+        listing = Listing(post_id=post_id, title=title, category="desk", description="A desk.", confidence=0.9)
+    return Extraction(post_id, post_type, listing)
 
 
 def test_redact_pii():
@@ -96,6 +117,54 @@ def test_no_tool_call_raises():
 def test_extract_all_skips_failures():
     bad = {"post_type": "offer", "confidence": 0.5}
     assert ListingExtractor(client=FakeClient(bad)).extract_all([make_post()]) == []
+
+
+def test_taken_flags_the_same_senders_latest_offer():
+    pairs = [
+        (make_post(sender="Mei Lin", hour=9), make_extraction("offer", "post-1", "Desk")),
+        (make_post(sender="Priya N", hour=11), make_extraction("offer", "post-2", "Sofa")),
+        (make_post(sender="Mei Lin", hour=14), make_extraction("taken", "post-3")),
+    ]
+    flag_taken(pairs)
+    assert any("taken" in r for r in pairs[0][1].listing.needs_review_reasons)
+    assert pairs[1][1].listing.needs_review_reasons == []
+
+
+def test_taken_falls_back_to_latest_offer_from_anyone():
+    pairs = [
+        (make_post(sender="Mei Lin", hour=9), make_extraction("offer", "post-1")),
+        (make_post(sender="Priya N", hour=11), make_extraction("offer", "post-2")),
+        (make_post(sender="Jordan Tan", hour=14), make_extraction("taken", "post-3")),
+    ]
+    flag_taken(pairs)
+    assert pairs[0][1].listing.needs_review_reasons == []
+    assert any("taken" in r for r in pairs[1][1].listing.needs_review_reasons)
+
+
+def test_taken_with_no_earlier_offer_does_nothing():
+    pairs = [(make_post(hour=9), make_extraction("taken", "post-1"))]
+    flag_taken(pairs)  # should not crash
+
+
+def test_same_taken_note_is_not_added_twice():
+    pairs = [
+        (make_post(hour=9), make_extraction("offer", "post-1")),
+        (make_post(hour=14), make_extraction("taken", "post-2")),
+    ]
+    flag_taken(pairs)
+    flag_taken(pairs)
+    assert len(pairs[0][1].listing.needs_review_reasons) == 1
+
+
+def test_extract_all_flags_the_desk_in_the_fixture_chat(tmp_path):
+    # the fixture has 4 posts: desk offer, reply, sofa offer, then "Desk taken" from the same sender as the desk
+    sofa = dict(OFFER, title="Grey 3-seater sofa", category="sofa")
+    client = SequenceClient([OFFER, {"post_type": "reply", "confidence": 0.8}, sofa,
+                             {"post_type": "taken", "confidence": 0.9}])
+    results = ListingExtractor(client=client).extract_all(load_posts(str(FIXTURES / "android_chat.txt")), tmp_path)
+    desk, sofa_result = results[0].listing, results[2].listing
+    assert any("taken" in r for r in desk.needs_review_reasons)
+    assert not any("taken" in r for r in sofa_result.needs_review_reasons)
 
 
 def test_run_extraction_writes_json(tmp_path):

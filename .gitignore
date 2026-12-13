@@ -2,12 +2,11 @@
 .env
 *.pem
 
-# Real chat data, photos and sessions: never commit
+# Real chats, photos and login sessions: never commit these
 data/*
 !data/.gitkeep
 auth/
 *.session
-baileys_auth*/
 
 # Python
 __pycache__/
@@ -15,10 +14,7 @@ __pycache__/
 .venv/
 .pytest_cache/
 
-# Node (if Baileys is added later)
-node_modules/
-
-# OS / editor
+# Editor and OS files
 .DS_Store
 .idea/
 .vscode/

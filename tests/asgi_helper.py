@@ -1,4 +1,4 @@
-"""Tiny ASGI test client (no httpx needed): calls the app directly."""
+"""A tiny test client that calls the web app directly, so we don't need httpx."""
 import asyncio
 from urllib.parse import urlencode
 
@@ -16,7 +16,9 @@ async def _call(app, method, path, body, headers):
         if not sent:
             sent = True
             return {"type": "http.request", "body": body, "more_body": False}
-        # Like a real client, stay connected until the response is finished (the app cancels this wait).
+        # A real browser stays connected until the response is finished, so wait here.
+        # Newer Starlette versions treat an instant "disconnect" as a closed connection
+        # and send an empty file, which is what broke the media test before.
         await asyncio.Event().wait()
 
     out = {"status": None, "headers": {}, "body": b""}
@@ -33,7 +35,7 @@ async def _call(app, method, path, body, headers):
 
 
 def request(app, method, path, form=None):
-    """Return (status, headers, body_bytes). form is a dict sent as a urlencoded body."""
+    """Make a request and return (status, headers, body bytes). form is a dict sent as a form post."""
     body = urlencode(form).encode() if form else b""
     headers = {"content-type": "application/x-www-form-urlencoded"} if form else {}
     return asyncio.run(_call(app, method, path, body, headers))
