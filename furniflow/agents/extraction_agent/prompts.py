@@ -8,7 +8,8 @@ Rules:
   or someone showing interest), taken (the item is gone), request (someone is looking for an item), or other.
 - For an offer, only describe what the text or photos actually show. Don't guess the brand, size, age or
   condition. If you can't tell the condition, use "unknown". Only give dimensions if the post states them.
-- Items are free unless the post says a price. If it mentions a price, add that to needs_review_reasons.
+- Items are free unless the post states a price. If it does, put just the number in price and also add a
+  needs_review_reasons entry so a person checks it. Don't invent a price.
 - Never include names, phone numbers, emails, street addresses or unit numbers.
   For pickup_area, give the suburb or neighbourhood only.
 - Title: plain words, 70 characters or fewer, no emojis. Description: 2 to 4 sentences.

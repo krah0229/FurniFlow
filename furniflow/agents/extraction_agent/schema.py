@@ -19,6 +19,7 @@ class Listing(BaseModel):
     description: str
     pickup_area: str | None = None
     dimensions: str | None = None
+    price: float | None = Field(default=None, ge=0)  # None means free
     photos: list[str] = Field(default_factory=list)
     confidence: float = Field(ge=0.0, le=1.0)
     needs_review_reasons: list[str] = Field(default_factory=list)
@@ -40,6 +41,9 @@ SAVE_LISTING_TOOL = {
                             "description": "2 to 4 plain sentences. Only facts from the post or the photos."},
             "pickup_area": {"type": "string", "description": "Suburb or neighbourhood only. No street or unit number."},
             "dimensions": {"type": "string", "description": "Only if the post states them."},
+            "price": {"type": "number", "minimum": 0,
+                      "description": "Only if the post states a price. Just the number, no currency symbol. "
+                                     "Leave it out for free items."},
             "confidence": {"type": "number", "minimum": 0, "maximum": 1},
             "needs_review_reasons": {"type": "array", "items": {"type": "string"},
                                      "description": "Reasons a person should double-check this draft."},

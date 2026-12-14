@@ -106,6 +106,7 @@ class ListingExtractor:
                 description=redact_pii(data["description"], (post.sender,)),
                 pickup_area=data.get("pickup_area"),
                 dimensions=data.get("dimensions"),
+                price=data.get("price") or None,  # a missing price or 0 both mean free
                 photos=used,
                 confidence=data.get("confidence", 0.0),
                 needs_review_reasons=[*data.get("needs_review_reasons", []), *problems],
