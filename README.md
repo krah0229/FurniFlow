@@ -102,7 +102,7 @@ python -m furniflow export                  # makes the upload folders
 Things to know:
 
 - Dates are read as DD/MM/YYYY. Add `--us-dates` to `prepare` if your chat uses MM/DD/YYYY.
-- Items are exported as free. Use `--price 40` on `export` to set a price instead.
+- Items are exported as free unless the listing has a price. Claude fills it in when the post states one, and you can change it on the review page (leave it blank for free). `--price 40` on `export` is a fallback for listings that have no price of their own.
 - Items that were already exported are skipped next time. `--force` exports everything again, and also resets the ticks in `INDEX.md`.
 - A listing needs at least one photo before you can approve it.
 - If someone posts "taken" later in the chat, the draft it probably belongs to gets a warning on the review page. It's a guess based on who posted, so check it yourself.

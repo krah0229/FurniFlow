@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import tempfile
 from pathlib import Path
@@ -11,9 +12,23 @@ from pydantic import BaseModel
 from ..extraction_agent.schema import CATEGORIES, CONDITIONS, Listing
 
 STATUSES = ("pending", "approved", "rejected")
-EDITABLE = ("title", "category", "condition", "description", "pickup_area", "dimensions")
+EDITABLE = ("title", "category", "condition", "price", "description", "pickup_area", "dimensions")
 OPTIONAL = ("pickup_area", "dimensions")  # these two can be left blank
 MAX_TITLE = 70
+
+
+def _parse_price(text: str) -> float | None:
+    """Turn what was typed in the price box into a number. Blank or 0 means free, which is stored as None."""
+    cleaned = text.replace("$", "").replace(",", "").strip()
+    if not cleaned:
+        return None
+    try:
+        price = float(cleaned)
+    except ValueError:
+        raise ValueError("Price must be a number like 15 or 15.50. Leave it blank if it's free.") from None
+    if not math.isfinite(price) or price < 0:
+        raise ValueError("Price must be a number like 15 or 15.50. Leave it blank if it's free.")
+    return round(price, 2) or None
 
 
 class ReviewItem(BaseModel):
@@ -89,7 +104,9 @@ class ReviewStore:
             if name not in fields:
                 continue
             value = fields[name].strip()
-            if name in OPTIONAL:
+            if name == "price":
+                data[name] = _parse_price(value)
+            elif name in OPTIONAL:
                 data[name] = value or None
             elif not value:
                 raise ValueError(f"{name.replace('_', ' ').capitalize()} can't be empty.")

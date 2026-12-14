@@ -86,7 +86,8 @@ def main(argv: list[str] | None = None) -> None:
     rev.add_argument("--port", type=int, default=8000)
 
     exp = sub.add_parser("export", help="make upload-ready folders for approved listings")
-    exp.add_argument("--price", type=float, help="asking price (default: free)")
+    exp.add_argument("--price", type=float,
+                     help="price for listings that don't have their own (default: free)")
     exp.add_argument("--force", action="store_true", help="export everything again, even items already exported")
 
     sub.add_parser("demo", help="make demo data from an invented chat (no API key needed)")

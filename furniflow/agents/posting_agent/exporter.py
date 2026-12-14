@@ -78,9 +78,14 @@ def _body(listing: Listing, price: float | None) -> str:
 
 
 def listing_text(listing: Listing, platform: str, price: float | None = None) -> str:
-    """The text to paste for one marketplace, with the fields in the same order as its upload form."""
+    """The text to paste for one marketplace, with the fields in the same order as its upload form.
+
+    The listing's own price is used if it has one. Otherwise price (the default for the run) is used,
+    and if that is empty too the item is free.
+    """
     if platform not in PLATFORMS:
         raise ValueError(f"Unknown platform: {platform}")
+    price = listing.price or price
     if platform == "facebook":
         condition = _FACEBOOK_CONDITION.get(listing.condition, "Used - Good")
         location_label = "Location"

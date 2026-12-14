@@ -49,9 +49,10 @@ def render_index(items: list[ReviewItem], counts: dict[str, int], status: str, e
             thumb = '<div class="thumb"></div>'
         reasons = "".join(f'<span class="badge warn">{escape(r)}</span>' for r in listing.needs_review_reasons)
         edited = '<span class="badge">edited</span>' if item.edited else ""
+        price = f'<span class="badge">price {listing.price:g}</span>' if listing.price else ""
         badges = (f'<span class="badge {escape(item.status)}">{escape(item.status)}</span>'
                   f'<span class="badge">{escape(listing.category)}</span>'
-                  f'<span class="badge">{escape(listing.condition)}</span>'
+                  f'<span class="badge">{escape(listing.condition)}</span>{price}'
                   f'<span class="badge">confidence {listing.confidence:.0%}</span>{edited}')
         cards.append(
             f'<div class="card">{thumb}<div>'
@@ -76,6 +77,7 @@ def render_item(item: ReviewItem, error: str = "", values: dict[str, str] | None
     """
     listing = item.listing
     v = {"title": listing.title, "category": listing.category, "condition": listing.condition,
+         "price": f"{listing.price:g}" if listing.price else "",
          "description": listing.description, "pickup_area": listing.pickup_area or "",
          "dimensions": listing.dimensions or ""}
     v.update(values or {})
@@ -89,6 +91,7 @@ def render_item(item: ReviewItem, error: str = "", values: dict[str, str] | None
 <label>Title <input name="title" maxlength="200" value="{escape(v['title'])}"></label>
 <label>Category <select name="category">{_options(CATEGORIES, v['category'])}</select></label>
 <label>Condition <select name="condition">{_options(CONDITIONS, v['condition'])}</select></label>
+<label>Price (leave blank if free) <input name="price" inputmode="decimal" value="{escape(v['price'])}"></label>
 <label>Description <textarea name="description">{escape(v['description'])}</textarea></label>
 <label>Pickup area (suburb only) <input name="pickup_area" value="{escape(v['pickup_area'])}"></label>
 <label>Dimensions <input name="dimensions" value="{escape(v['dimensions'])}"></label>
