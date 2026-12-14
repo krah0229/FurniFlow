@@ -7,16 +7,30 @@ from pathlib import Path
 
 from .models import Message
 
+
+class ChatFormatError(ValueError):
+    """Raised when a chat file has text in it but no messages could be read from it."""
+
+
 # The two export formats look like this:
 #   Android: 12/12/2026, 2:05 pm - Sender: text
 #   iPhone:  [12/12/2026, 14:05:33] Sender: text
 _ANDROID = re.compile(r"^(\d{1,2}/\d{1,2}/\d{2,4}), (\d{1,2}:\d{2}(?::\d{2})?(?: ?[AaPp][Mm])?) - (.*)$")
 _IOS = re.compile(r"^\[(\d{1,2}/\d{1,2}/\d{2,4}), (\d{1,2}:\d{2}(?::\d{2})?(?: ?[AaPp][Mm])?)\] (.*)$")
 
-# How a photo shows up in the text: "IMG.jpg (file attached)" on Android, "<attached: IMG.jpg>" on iPhone.
-_ANDROID_ATTACH = re.compile(r"([\w\-. ]+\.(?:jpe?g|png|webp|heic)) \(file attached\)", re.I)
-_IOS_ATTACH = re.compile(r"<attached: ([^>]+\.(?:jpe?g|png|webp|heic))>", re.I)
+# How an attachment shows up in the text: "IMG.jpg (file attached)" on Android, "<attached: IMG.jpg>" on iPhone.
+_ANDROID_ATTACH = re.compile(r"([\w\-. ]+\.\w+) \(file attached\)")
+_IOS_ATTACH = re.compile(r"<attached: ([^>]+)>")
 _OMITTED = re.compile(r"<Media omitted>|image omitted", re.I)
+
+# Only these file types count as photos. Videos, voice notes and documents are dropped.
+_PHOTO_TYPES = (".jpg", ".jpeg", ".png", ".webp", ".heic")
+# Stickers are .webp files too (STK-... on Android, ...-STICKER-... on iPhone), so the name has to be checked.
+_STICKER = re.compile(r"STK-|STICKER", re.I)
+
+# Things WhatsApp leaves in the text that aren't real content.
+_DELETED = re.compile(r"^(?:you deleted this message|this message was deleted)\.?$", re.I)
+_EDITED = re.compile(r"\s*<This message was edited>", re.I)
 
 # iPhone exports put the encryption notice under the group's name, so it looks like a normal message.
 _SYSTEM_TEXT = re.compile(r"^Messages and calls are end-to-end encrypted", re.I)
@@ -54,13 +68,20 @@ def _split_sender(rest: str) -> tuple[str, str] | None:
     return sender.strip(), text
 
 
+def _is_photo(name: str) -> bool:
+    """True for photo files. Stickers and other file types don't count."""
+    return name.lower().endswith(_PHOTO_TYPES) and not _STICKER.search(name)
+
+
 def _extract_attachments(text: str) -> tuple[str, tuple[str, ...]]:
-    """Take the photo file names out of the text. Returns (text left over, file names)."""
-    files = _ANDROID_ATTACH.findall(text) + _IOS_ATTACH.findall(text)
-    text = _ANDROID_ATTACH.sub("", text)
-    text = _IOS_ATTACH.sub("", text)
-    text = _OMITTED.sub("", text)
-    return text.strip(), tuple(f.strip() for f in files)
+    """Take the attachment file names out of the text. Returns (text left over, photo file names).
+
+    Videos, voice notes, stickers and documents are removed from the text but not kept as photos.
+    """
+    files = [f.strip() for f in _ANDROID_ATTACH.findall(text) + _IOS_ATTACH.findall(text)]
+    for pattern in (_ANDROID_ATTACH, _IOS_ATTACH, _OMITTED, _EDITED):
+        text = pattern.sub("", text)
+    return text.strip(), tuple(f for f in files if _is_photo(f))
 
 
 def parse_chat_text(raw: str, dayfirst: bool = True) -> list[Message]:
@@ -94,11 +115,23 @@ def parse_chat_text(raw: str, dayfirst: bool = True) -> list[Message]:
             continue
         timestamp, sender, lines = entry
         text, attachments = _extract_attachments("\n".join(lines))
+        if _DELETED.match(text):
+            continue
         if text or attachments:
             messages.append(Message(timestamp, sender, text, attachments))
     return messages
 
 
 def parse_chat_file(path: str | Path, dayfirst: bool = True) -> list[Message]:
-    """Read an exported chat .txt file and parse it."""
-    return parse_chat_text(Path(path).read_text(encoding="utf-8-sig"), dayfirst=dayfirst)
+    """Read an exported chat .txt file and parse it.
+
+    Raises ChatFormatError if the file has text in it but no message could be read.
+    """
+    raw = Path(path).read_text(encoding="utf-8-sig")
+    messages = parse_chat_text(raw, dayfirst=dayfirst)
+    if raw.strip() and not messages:
+        raise ChatFormatError(
+            f"Couldn't read any messages from {path}. Is it a WhatsApp 'Export chat' .txt file? "
+            "Lines should start like '12/12/2026, 9:15 am - Name: text'. "
+            "Other date styles (like 12.12.2026 or 2026-12-12) aren't supported yet.")
+    return messages

@@ -16,6 +16,7 @@ Beta prototype. The chat comes from an exported file (no live WhatsApp link), an
 ## Commands
 - Run the tests: `python -m pytest -q` (they use a fake Claude client, so no API key is needed)
 - Run the app: `python -m furniflow prepare data/chat.txt`, then `review`, then `export`
+- Try it without an API key or real data: `python -m furniflow demo` (uses an invented chat and pre-written answers, so the listings are not from Claude)
 
 ## Rules
 - Python 3.11 or newer. Use type hints and keep functions small. Public functions get a short docstring.
