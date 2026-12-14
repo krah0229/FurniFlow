@@ -151,8 +151,9 @@ def flag_taken(pairs: list[tuple[Post, Extraction]]) -> None:
 def run_extraction(chat_path: str, media_dir: str | None, out_path: str,
                    extractor: ListingExtractor | None = None, dayfirst: bool = True) -> list[Listing]:
     """Read a chat export, make draft listings and save them to a JSON file."""
+    posts = load_posts(chat_path, dayfirst=dayfirst)  # read the chat first, so a bad file fails before any API setup
     extractor = extractor or ListingExtractor()
-    results = extractor.extract_all(load_posts(chat_path, dayfirst=dayfirst), media_dir)
+    results = extractor.extract_all(posts, media_dir)
     listings = [r.listing for r in results if r.listing]
     Path(out_path).parent.mkdir(parents=True, exist_ok=True)
     Path(out_path).write_text(json.dumps([l.model_dump() for l in listings], indent=2), encoding="utf-8")
